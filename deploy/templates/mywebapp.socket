@@ -1,0 +1,17 @@
+# /etc/systemd/system/mywebapp.socket
+#
+# systemd socket unit for mywebapp (socket activation).
+# systemd creates the TCP socket before starting the service and passes it
+# to the Node.js process via the LISTEN_FDS environment variable.
+
+[Unit]
+Description=MyWebApp Socket
+PartOf=mywebapp.service
+
+[Socket]
+# Bind only on loopback — clients reach the app through nginx on port 80.
+ListenStream=127.0.0.1:3000
+Accept=no
+
+[Install]
+WantedBy=sockets.target

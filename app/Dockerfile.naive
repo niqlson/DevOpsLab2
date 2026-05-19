@@ -1,0 +1,26 @@
+# ══════════════════════════════════════════════════════════════════════════════
+# Dockerfile.naive — mywebapp (UNOPTIMIZED)
+# Lab 2 research: compare build time / cache behaviour against Dockerfile.
+#
+# Problems with this approach:
+#   1. COPY . .  copies everything at once before npm install.
+#      Any single source file change busts the npm install cache layer,
+#      forcing a full re-download of all dependencies on every rebuild.
+#   2. Uses the full debian-based node:18 image (~1 GB) instead of alpine.
+#   3. Runs as root (no dedicated user).
+#   4. npm install instead of npm ci — less reproducible.
+# ══════════════════════════════════════════════════════════════════════════════
+FROM node:18
+
+WORKDIR /app
+
+# ❌ All files copied at once — any change (even a comment) invalidates cache
+COPY . .
+
+# ❌ npm install re-runs on EVERY rebuild if any file changed
+RUN npm install
+
+EXPOSE 3000
+
+# ❌ Runs as root
+CMD ["node", "src/index.js"]

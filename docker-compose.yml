@@ -1,0 +1,83 @@
+# docker-compose.yml — DevOps Lab 2 · Practical Part
+#
+# Runs all three Lab 1 services in containers:
+#   • db    — PostgreSQL 16 (data persisted in named volume "db_data")
+#   • app   — Node.js / Express inventory service
+#   • nginx — reverse proxy, only exposes / and /items
+#
+# Services communicate on the isolated "mywebapp-net" bridge network.
+# No service is on the default Docker network.
+#
+# Usage:
+#   docker compose up -d          # start everything
+#   docker compose logs -f        # tail logs
+#   docker compose down           # stop (keeps db_data volume)
+#   docker compose down -v        # stop + wipe DB
+
+services:
+
+  # ── PostgreSQL ──────────────────────────────────────────────────────────────
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB:       ${POSTGRES_DB:-mywebapp}
+      POSTGRES_USER:     ${POSTGRES_USER:-mywebapp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secret}
+    volumes:
+      # Named volume: survives container restart, docker rm, and system reboot
+      - db_data:/var/lib/postgresql/data
+    networks:
+      - mywebapp-net
+    restart: unless-stopped
+    healthcheck:
+      # Only mark healthy when postgres is accepting connections
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mywebapp} -d ${POSTGRES_DB:-mywebapp}"]
+      interval: 10s
+      timeout:  5s
+      retries:  5
+      start_period: 10s
+
+  # ── Node.js application ─────────────────────────────────────────────────────
+  app:
+    build:
+      context:    ./app
+      dockerfile: Dockerfile
+    environment:
+      # Container-mode config (picked up by app/src/config.js env-var branch)
+      APP_HOST:    "0.0.0.0"
+      APP_PORT:    "3000"
+      DB_HOST:     db
+      DB_PORT:     "5432"
+      DB_NAME:     ${POSTGRES_DB:-mywebapp}
+      DB_USER:     ${POSTGRES_USER:-mywebapp}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-secret}
+    depends_on:
+      db:
+        condition: service_healthy   # wait until postgres is ready
+    networks:
+      - mywebapp-net
+    restart: unless-stopped
+    # Port is intentionally NOT published — only nginx talks to the app
+
+  # ── Nginx reverse proxy ─────────────────────────────────────────────────────
+  nginx:
+    image: nginx:1.25-alpine
+    ports:
+      - "${HTTP_PORT:-80}:80"        # only nginx is reachable from outside
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - app
+    networks:
+      - mywebapp-net
+    restart: unless-stopped
+
+# ── Persistent storage ────────────────────────────────────────────────────────
+volumes:
+  db_data:
+    driver: local   # data stored on the host under Docker's volume directory
+
+# ── Isolated network (not the default bridge) ─────────────────────────────────
+networks:
+  mywebapp-net:
+    driver: bridge

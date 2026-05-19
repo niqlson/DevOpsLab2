@@ -1,0 +1,22 @@
+'use strict';
+
+const { Pool } = require('pg');
+const config = require('./config');
+
+const pool = new Pool({
+  host: config.db.host,
+  port: config.db.port,
+  database: config.db.database,
+  user: config.db.user,
+  password: config.db.password,
+  // Keep the connection pool small for a simple service
+  max: 10,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 5000,
+});
+
+pool.on('error', (err) => {
+  console.error('[db] Unexpected pool error:', err.message);
+});
+
+module.exports = pool;

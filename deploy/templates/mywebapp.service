@@ -1,0 +1,42 @@
+# /etc/systemd/system/mywebapp.service
+#
+# systemd service unit for mywebapp.
+# The socket is pre-created by mywebapp.socket (socket activation).
+
+[Unit]
+Description=MyWebApp — Simple Inventory Service
+Documentation=file:///opt/mywebapp/README.md
+After=network.target postgresql.service
+Requires=mywebapp.socket
+
+[Service]
+Type=simple
+User=app
+Group=app
+WorkingDirectory=/opt/mywebapp
+
+# Run DB migration before starting the server.
+# If migration fails, the service will not start.
+ExecStartPre=/usr/bin/node /opt/mywebapp/src/migrate.js
+
+# Start the application; it inherits the socket fd from systemd.
+ExecStart=/usr/bin/node /opt/mywebapp/src/index.js
+
+# Restart policy
+Restart=on-failure
+RestartSec=5s
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=mywebapp
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+# The app only needs to read its own files; no write access needed.
+
+[Install]
+WantedBy=multi-user.target

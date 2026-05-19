@@ -1,0 +1,14 @@
+# /etc/sudoers.d/operator
+#
+# Restricted sudo privileges for the "operator" user.
+# Allows managing the mywebapp service and reloading nginx config,
+# without giving full root access.
+#
+# Validated with: visudo -c -f /etc/sudoers.d/operator
+
+operator ALL=(root) NOPASSWD: \
+    /bin/systemctl start mywebapp, \
+    /bin/systemctl stop mywebapp, \
+    /bin/systemctl restart mywebapp, \
+    /bin/systemctl status mywebapp, \
+    /bin/systemctl reload nginx
